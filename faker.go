@@ -111,7 +111,7 @@ var PriorityTags = []string{ID, HyphenatedID, EmailTag, MacAddressTag, DomainNam
 	NAME, ChineseFirstNameTag, ChineseLastNameTag, ChineseNameTag, ChinesePhoneNumberTag, GENDER, UnixTimeTag, DATE, TIME, MonthNameTag,
 	YEAR, DayOfWeekTag, DayOfMonthTag, TIMESTAMP, CENTURY, TIMEZONE, TimePeriodTag, WORD, SENTENCE, PARAGRAPH,
 	CurrencyTag, AmountTag, AmountWithCurrencyTag, SKIP, Length, SliceLength, Language, BoundaryStart, BoundaryEnd, ONEOF, BloodTypeTag,
-	UserAgentTag,
+	UserAgentTag, RealAddressTag,
 }
 
 type mapperTagCustom struct {
@@ -846,7 +846,7 @@ func setDataWithTag(v reflect.Value, tag string, opt options.Options) error {
 	v = reflect.Indirect(v)
 	switch v.Kind() {
 	case reflect.Pointer:
-		if _, exist := mapperTag.Load(tag); !exist {
+		if _, exist := mapperTag.Load(tag); !exist || v.Type().Elem().Kind() == reflect.Pointer {
 			newv := reflect.New(v.Type().Elem())
 			if err := setDataWithTag(newv, tag, opt); err != nil {
 				return err
@@ -878,6 +878,9 @@ func setDataWithTag(v reflect.Value, tag string, opt options.Options) error {
 			return err
 		}
 		rval := reflect.ValueOf(res)
+		if rval.Type() != t.Elem() && rval.Type().ConvertibleTo(t.Elem()) {
+			rval = rval.Convert(t.Elem())
+		}
 		newv.Elem().Set(rval)
 		v.Set(newv)
 		return nil
@@ -910,8 +913,11 @@ func userDefinedMap(v reflect.Value, tag string, opt options.Options) error {
 		if err != nil {
 			return err
 		}
-
-		v.Set(reflect.ValueOf(res))
+		rval := reflect.ValueOf(res)
+		if !rval.IsValid() || !rval.Type().AssignableTo(v.Type()) {
+			return errors.New(fakerErrors.ErrNotSupportedTypeForTag)
+		}
+		v.Set(rval)
 		return nil
 	}
 
@@ -1099,7 +1105,10 @@ func userDefinedString(v reflect.Value, tag string, opt options.Options) error {
 	if res == nil {
 		return fmt.Errorf(fakerErrors.ErrTagNotSupported, tag)
 	}
-	val, _ := res.(string)
+	val, ok := res.(string)
+	if !ok {
+		return errors.New(fakerErrors.ErrNotSupportedTypeForTag)
+	}
 	v.SetString(val)
 	return nil
 }

@@ -96,7 +96,7 @@ func (i Address) CountryInfo(_ reflect.Value) (any, error) {
 // line, such as "1745 T Street Southeast, Washington, DC 20020".
 func (i Address) RealWorld(v reflect.Value) (any, error) {
 	address := i.realWorld()
-	if v.IsValid() && v.Kind() == reflect.String {
+	if v.Kind() == reflect.String {
 		return fmt.Sprintf("%s, %s, %s %s", address.Address, address.City, address.State, address.PostalCode), nil
 	}
 	return address, nil
