@@ -3,6 +3,7 @@ package faker
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"reflect"
 
 	"github.com/go-faker/faker/v4/pkg/options"
@@ -91,9 +92,14 @@ func (i Address) CountryInfo(_ reflect.Value) (any, error) {
 	return i.countryInfo(), nil
 }
 
-// RealWorld sets real world address
-func (i Address) RealWorld(_ reflect.Value) (any, error) {
-	return i.realWorld(), nil
+// RealWorld sets real world address. A string field gets the address on one
+// line, such as "1745 T Street Southeast, Washington, DC 20020".
+func (i Address) RealWorld(v reflect.Value) (any, error) {
+	address := i.realWorld()
+	if v.IsValid() && v.Kind() == reflect.String {
+		return fmt.Sprintf("%s, %s, %s %s", address.Address, address.City, address.State, address.PostalCode), nil
+	}
+	return address, nil
 }
 
 // Longitude get fake longitude randomly

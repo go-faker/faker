@@ -49,3 +49,28 @@ func TestGetCountryInfo(t *testing.T) {
 		t.Error("Invalid population number")
 	}
 }
+
+func TestRealAddressTagOnStringField(t *testing.T) {
+	type Place struct {
+		Line    string  `faker:"real_address"`
+		LinePtr *string `faker:"real_address"`
+	}
+	line := regexp.MustCompile(`^[^,]+, [^,]+, [A-Z]{2} \d{5}$`)
+	seen := map[string]struct{}{}
+	for range 50 {
+		var p Place
+		if err := FakeData(&p); err != nil {
+			t.Fatalf("FakeData: %v", err)
+		}
+		if !line.MatchString(p.Line) {
+			t.Fatalf("Line = %q, want \"<address>, <city>, <state> <postal code>\"", p.Line)
+		}
+		if p.LinePtr == nil || !line.MatchString(*p.LinePtr) {
+			t.Fatalf("LinePtr = %v, want a pointer to a one-line address", p.LinePtr)
+		}
+		seen[p.Line] = struct{}{}
+	}
+	if len(seen) < 2 {
+		t.Errorf("got the same address on every call: %v", seen)
+	}
+}
