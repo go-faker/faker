@@ -110,8 +110,8 @@ var PriorityTags = []string{ID, HyphenatedID, EmailTag, MacAddressTag, DomainNam
 	E164PhoneNumberTag, TitleMaleTag, TitleFemaleTag, FirstNameTag, FirstNameMaleTag, FirstNameFemaleTag, LastNameTag,
 	NAME, ChineseFirstNameTag, ChineseLastNameTag, ChineseNameTag, ChinesePhoneNumberTag, GENDER, UnixTimeTag, DATE, TIME, MonthNameTag,
 	YEAR, DayOfWeekTag, DayOfMonthTag, TIMESTAMP, CENTURY, TIMEZONE, TimePeriodTag, WORD, SENTENCE, PARAGRAPH,
-	CurrencyTag, AmountTag, AmountWithCurrencyTag, SKIP, Length, SliceLength, Language, BoundaryStart, BoundaryEnd, ONEOF, BloodTypeTag,
-	UserAgentTag, RealAddressTag,
+	CurrencyTag, AmountTag, AmountWithCurrencyTag, SKIP, Length, SliceLength, Language, BoundaryStart, BoundaryEnd, RealAddressTag, ONEOF, BloodTypeTag,
+	UserAgentTag,
 }
 
 type mapperTagCustom struct {
@@ -846,7 +846,11 @@ func setDataWithTag(v reflect.Value, tag string, opt options.Options) error {
 	v = reflect.Indirect(v)
 	switch v.Kind() {
 	case reflect.Pointer:
-		if _, exist := mapperTag.Load(tag); !exist || v.Type().Elem().Kind() == reflect.Pointer {
+		_, exist := mapperTag.Load(tag)
+		_, builtIn := defaultTag.Load(tag)
+		// A built-in tag never returns a pointer, so a pointer to a pointer is filled
+		// one level at a time. A custom provider gets the field as it is.
+		if !exist || (builtIn && v.Type().Elem().Kind() == reflect.Pointer) {
 			newv := reflect.New(v.Type().Elem())
 			if err := setDataWithTag(newv, tag, opt); err != nil {
 				return err
@@ -877,9 +881,9 @@ func setDataWithTag(v reflect.Value, tag string, opt options.Options) error {
 		if err != nil {
 			return err
 		}
-		rval := reflect.ValueOf(res)
-		if rval.Type() != t.Elem() && rval.Type().ConvertibleTo(t.Elem()) {
-			rval = rval.Convert(t.Elem())
+		rval, ok := fitTagResult(reflect.ValueOf(res), t.Elem())
+		if !ok {
+			return errors.New(fakerErrors.ErrNotSupportedTypeForTag)
 		}
 		newv.Elem().Set(rval)
 		v.Set(newv)
@@ -902,9 +906,29 @@ func setDataWithTag(v reflect.Value, tag string, opt options.Options) error {
 		if err != nil {
 			return err
 		}
-		v.Set(reflect.ValueOf(res))
+		rval := reflect.ValueOf(res)
+		if !rval.IsValid() || !rval.Type().AssignableTo(v.Type()) {
+			return errors.New(fakerErrors.ErrNotSupportedTypeForTag)
+		}
+		v.Set(rval)
 	}
 	return nil
+}
+
+// fitTagResult returns the result of a tag provider as a value of type t. The result
+// is converted only between types of the same kind, such as string to a named string,
+// so that an integer never turns into a one-rune string.
+func fitTagResult(rv reflect.Value, t reflect.Type) (reflect.Value, bool) {
+	switch {
+	case !rv.IsValid():
+		return rv, false
+	case rv.Type().AssignableTo(t):
+		return rv, true
+	case rv.Kind() == t.Kind() && rv.Type().ConvertibleTo(t):
+		return rv.Convert(t), true
+	default:
+		return rv, false
+	}
 }
 
 func userDefinedMap(v reflect.Value, tag string, opt options.Options) error {
@@ -1072,16 +1096,27 @@ func userDefinedArrayFromProvider(v reflect.Value, tagFunc interfaces.TaggedFunc
 			return err
 		}
 		rv := reflect.ValueOf(res)
-		switch {
-		case !rv.IsValid():
+		if !rv.IsValid() {
 			return fmt.Errorf("tag provider returned nil for element of %s", v.Type())
-		case rv.Type().AssignableTo(elemType):
-			array.Index(i).Set(rv)
-		case rv.Kind() == elemType.Kind() && rv.Type().ConvertibleTo(elemType):
-			array.Index(i).Set(rv.Convert(elemType))
-		default:
-			return fmt.Errorf("tag provider returned %s, which fits neither %s nor its element type", rv.Type(), v.Type())
 		}
+		if fit, ok := fitTagResult(rv, elemType); ok {
+			array.Index(i).Set(fit)
+			continue
+		}
+		// A built-in tag returns a plain value. For a pointer element, ask the
+		// provider again for the type the element points to.
+		if elemType.Kind() == reflect.Pointer {
+			target := reflect.New(elemType.Elem())
+			if res, err = tagFunc(target.Elem()); err != nil {
+				return err
+			}
+			if fit, ok := fitTagResult(reflect.ValueOf(res), elemType.Elem()); ok {
+				target.Elem().Set(fit)
+				array.Index(i).Set(target)
+				continue
+			}
+		}
+		return fmt.Errorf("tag provider returned %s, which fits neither %s nor its element type", rv.Type(), v.Type())
 	}
 	v.Set(array)
 	return nil
@@ -1105,11 +1140,11 @@ func userDefinedString(v reflect.Value, tag string, opt options.Options) error {
 	if res == nil {
 		return fmt.Errorf(fakerErrors.ErrTagNotSupported, tag)
 	}
-	val, ok := res.(string)
-	if !ok {
+	rval := reflect.ValueOf(res)
+	if rval.Kind() != reflect.String {
 		return errors.New(fakerErrors.ErrNotSupportedTypeForTag)
 	}
-	v.SetString(val)
+	v.SetString(rval.String())
 	return nil
 }
 
@@ -1132,8 +1167,12 @@ func userDefinedNumber(v reflect.Value, tag string) error {
 		return fmt.Errorf(fakerErrors.ErrTagNotSupported, tag)
 	}
 
-	if v.CanSet() && v.CanConvert(v.Type()) {
-		v.Set(reflect.ValueOf(res).Convert(v.Type()))
+	rval := reflect.ValueOf(res)
+	if !rval.CanConvert(v.Type()) {
+		return errors.New(fakerErrors.ErrNotSupportedTypeForTag)
+	}
+	if v.CanSet() {
+		v.Set(rval.Convert(v.Type()))
 	}
 	return nil
 }
