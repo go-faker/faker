@@ -11,6 +11,7 @@ type SomeStructWithTags struct {
 	Latitude           float32           `faker:"lat"`
 	Longitude          float32           `faker:"long"`
 	RealAddress        faker.RealAddress `faker:"real_address"`
+	RealAddressLine    string            `faker:"real_address"`
 	CreditCardNumber   string            `faker:"cc_number"`
 	CreditCardType     string            `faker:"cc_type"`
 	Email              string            `faker:"email"`
@@ -82,6 +83,7 @@ func Example_withTags() {
 			Latitude: 81.12195
 			Longitude: -84.38158
 			RealAddress: {Address:107 Guaymas Place City:Davis State:CA PostalCode:95616 Coordinates:{Latitude:38.567048 Longitude:-121.746046}}
+			RealAddressLine: 6007 Applegate Lane, Louisville, KY 40219
 			CreditCardType: American Express
 			CreditCardNumber: 373641309057568
 			Email: mJBJtbv@OSAaT.ru
