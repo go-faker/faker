@@ -59,7 +59,7 @@ func Example_singleFakeData() {
 
 	// Phone
 	fmt.Println(faker.Phonenumber())         // -> 201-886-0269
-	fmt.Println(faker.TollFreePhoneNumber()) // => (777) 831-964572
+	fmt.Println(faker.TollFreePhoneNumber()) // => (888) 831-9645
 	fmt.Println(faker.E164PhoneNumber())     // => +724891571063
 
 	//  UUID
