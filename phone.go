@@ -68,10 +68,11 @@ func Phonenumber(opts ...options.OptionFunc) string {
 	}, opts...).(string)
 }
 
-func (p Phone) tollfreephonenumber() string {
-	boxDigitsStart := []string{"777", "888"}
+// tollFreeAreaCodes are the area codes of the North American Numbering Plan that are in use for toll free service
+var tollFreeAreaCodes = []string{"800", "833", "844", "855", "866", "877", "888"}
 
-	return fmt.Sprintf("(%s) %s-%s", boxDigitsStart[rand.Intn(len(boxDigitsStart))], nanpCode(), randomStringNumber(4))
+func (p Phone) tollfreephonenumber() string {
+	return fmt.Sprintf("(%s) %s-%s", tollFreeAreaCodes[rand.Intn(len(tollFreeAreaCodes))], nanpCode(), randomStringNumber(4))
 }
 
 // TollFreePhoneNumber generates phone numbers of type: "(888) 937-7238"

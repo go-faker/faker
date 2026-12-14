@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -34,7 +35,7 @@ func TestPhonenumberFollowsNumberingPlan(t *testing.T) {
 
 // TollFreePhoneNumber is "(888) 937-7238": a three digit code, the exchange and four digits
 func TestTollFreePhoneNumberShape(t *testing.T) {
-	shape := regexp.MustCompile(`^\((777|888)\) ([2-9]\d\d)-\d{4}$`)
+	shape := regexp.MustCompile(`^\((800|833|844|855|866|877|888)\) ([2-9]\d\d)-\d{4}$`)
 	const samples = 20000
 	invalid, example := 0, ""
 	for range samples {
@@ -70,7 +71,7 @@ func TestE164PhoneNumberShape(t *testing.T) {
 
 // The digits are drawn one by one: each digit comes up about as often at the places that are free, and the
 // numbers hardly ever come twice (they used to be a permutation of 1 to 10, or of 1 to 9 for the toll free
-// ones: 3.6 million and 362,880 numbers). 20,000 draws from the 15.8 million toll free numbers repeat about 13
+// ones: 3.6 million and 362,880 numbers). 20,000 draws from the 55.3 million toll free numbers repeat about 4
 func TestPhoneNumberDigits(t *testing.T) {
 	const samples = 20000
 	cases := map[string]struct {
@@ -136,8 +137,8 @@ func TestTollFreePhoneNumber(t *testing.T) {
 	if err != nil {
 		t.Error("Expected  not error, got err", err)
 	}
-	if !strings.HasPrefix(ph.(string), "(888)") && !strings.HasPrefix(ph.(string), "(777)") {
-		t.Error("Expected character '(888)' or (777), in function TollFreePhoneNumber")
+	if !slices.Contains(tollFreeAreaCodes, ph.(string)[1:4]) {
+		t.Errorf("Expected a toll free area code, in function TollFreePhoneNumber, got %s", ph)
 	}
 }
 
@@ -160,8 +161,8 @@ func TestFakePhoneNumber(t *testing.T) {
 
 func TestFakeTollFreePhoneNumber(t *testing.T) {
 	ph := TollFreePhoneNumber()
-	if !strings.HasPrefix(ph, "(888)") && !strings.HasPrefix(ph, "(777)") {
-		t.Error("Expected character '(888)' or (777), in function TollFreePhoneNumber")
+	if !slices.Contains(tollFreeAreaCodes, ph[1:4]) {
+		t.Errorf("Expected a toll free area code, in function TollFreePhoneNumber, got %s", ph)
 	}
 }
 
@@ -218,5 +219,40 @@ func TestChinesePhoneNumberTag(t *testing.T) {
 	}
 	if !isValidChineseMobileNumber(s.Number) {
 		t.Errorf("Expected a valid Chinese mobile number, got: %s", s.Number)
+	}
+}
+
+// Toll free numbers use the area codes reserved for toll free service in the North American Numbering
+// Plan (800, 833, 844, 855, 866, 877 and 888), and each of them comes up
+func TestTollFreePhoneNumberAreaCode(t *testing.T) {
+	tollFree := map[string]int{"800": 0, "833": 0, "844": 0, "855": 0, "866": 0, "877": 0, "888": 0}
+	const samples = 7000
+	invalid, example := 0, ""
+	for range samples {
+		ph := TollFreePhoneNumber()
+		if len(ph) < 5 {
+			invalid++
+			example = ph
+			continue
+		}
+
+		code := ph[1:4]
+		if _, ok := tollFree[code]; !ok {
+			invalid++
+			example = ph
+			continue
+		}
+
+		tollFree[code]++
+	}
+
+	if invalid > 0 {
+		t.Errorf("%d of %d toll free numbers do not use a toll free area code, e.g. %s", invalid, samples, example)
+	}
+
+	for code, count := range tollFree {
+		if count < samples/7/2 {
+			t.Errorf("the area code %s came up in %d of %d toll free numbers, about %d expected", code, count, samples, samples/7)
+		}
 	}
 }
