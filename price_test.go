@@ -36,6 +36,41 @@ func TestFakeCurrency(t *testing.T) {
 	}
 }
 
+func TestFakeAmountNamedFloatFields(t *testing.T) {
+	type amount32 float32
+	type amount64 float64
+
+	t.Run("float32", func(t *testing.T) {
+		for range 50 {
+			var price struct {
+				Amount amount32 `faker:"amount"`
+			}
+			price.Amount = -1
+			if err := FakeData(&price); err != nil {
+				t.Fatal(err)
+			}
+			if price.Amount < 0 || price.Amount > 1e8 {
+				t.Fatalf("amount out of range: %v", price.Amount)
+			}
+		}
+	})
+
+	t.Run("float64", func(t *testing.T) {
+		for range 50 {
+			var price struct {
+				Amount amount64 `faker:"amount"`
+			}
+			price.Amount = -1
+			if err := FakeData(&price); err != nil {
+				t.Fatal(err)
+			}
+			if price.Amount < 0 || price.Amount > 1e8 {
+				t.Fatalf("amount out of range: %v", price.Amount)
+			}
+		}
+	})
+}
+
 func TestFakeAmountWithCurrency(t *testing.T) {
 	p := AmountWithCurrency()
 
