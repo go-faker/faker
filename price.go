@@ -73,7 +73,6 @@ func (p Price) amount() float64 {
 // with a random precision of [1,2] up to (10**8 - 1)
 func (p Price) Amount(v reflect.Value) (any, error) {
 	val := p.amount()
-	v.SetFloat(val)
 	if v.Kind() == reflect.Float32 {
 		return float32(val), nil
 	}
