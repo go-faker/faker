@@ -36,6 +36,7 @@ const (
 	unique                     = "unique"
 	ID                         = "uuid_digit"
 	HyphenatedID               = "uuid_hyphenated"
+	UUIDV7Tag                  = "uuid_v7"
 	EmailTag                   = "email"
 	MacAddressTag              = "mac_address"
 	DomainNameTag              = "domain_name"
@@ -105,7 +106,7 @@ const (
 )
 
 // PriorityTags define the priority order of the tag
-var PriorityTags = []string{ID, HyphenatedID, EmailTag, MacAddressTag, DomainNameTag, UserNameTag, URLTag, IPV4Tag,
+var PriorityTags = []string{ID, HyphenatedID, UUIDV7Tag, EmailTag, MacAddressTag, DomainNameTag, UserNameTag, URLTag, IPV4Tag,
 	IPV6Tag, PASSWORD, JWT, CountryInfoTag, LATITUDE, LONGITUDE, CreditCardNumber, CreditCardType, PhoneNumber, TollFreeNumber,
 	E164PhoneNumberTag, TitleMaleTag, TitleFemaleTag, FirstNameTag, FirstNameMaleTag, FirstNameFemaleTag, LastNameTag,
 	NAME, ChineseFirstNameTag, ChineseLastNameTag, ChineseNameTag, ChinesePhoneNumberTag, GENDER, UnixTimeTag, DATE, TIME, MonthNameTag,
@@ -209,6 +210,7 @@ func initDefaultTag() {
 	defaultTag.Store(AmountWithCurrencyTag, AmountWithCurrencyTag)
 	defaultTag.Store(ID, ID)
 	defaultTag.Store(HyphenatedID, HyphenatedID)
+	defaultTag.Store(UUIDV7Tag, UUIDV7Tag)
 	defaultTag.Store(RussianFirstNameMaleTag, RussianFirstNameMaleTag)
 	defaultTag.Store(RussianMiddleNameMaleTag, RussianMiddleNameMaleTag)
 	defaultTag.Store(RussianLastNameMaleTag, RussianLastNameMaleTag)
@@ -262,6 +264,7 @@ func initMapperTagDefault() {
 	mapperTag.Store(AmountWithCurrencyTag, GetPrice().AmountWithCurrency)
 	mapperTag.Store(ID, GetIdentifier().Digit)
 	mapperTag.Store(HyphenatedID, GetIdentifier().Hyphenated)
+	mapperTag.Store(UUIDV7Tag, UUID{}.V7)
 	mapperTag.Store(RussianFirstNameMaleTag, GetPerson().RussianFirstNameMale)
 	mapperTag.Store(RussianMiddleNameMaleTag, GetPerson().RussianMiddleNameMale)
 	mapperTag.Store(RussianLastNameMaleTag, GetPerson().RussianLastNameMale)

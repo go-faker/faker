@@ -65,6 +65,7 @@ func Example_singleFakeData() {
 	//  UUID
 	fmt.Println(faker.UUIDHyphenated()) // => 8f8e4463-9560-4a38-9b0c-ef24481e4e27
 	fmt.Println(faker.UUIDDigit())      // => 90ea6479fd0e4940af741f0a87596b73
+	fmt.Println(faker.UUIDV7())         // => 0194e8f2-3a6b-7c1d-9e2f-4a5b6c7d8e9f
 
 	fmt.Println(faker.Word())
 
