@@ -126,13 +126,14 @@ func TestSliceWithCustomElementProvider(t *testing.T) {
 }
 
 // A tag whose value fits neither the slice nor its element must return an
-// error, not panic.
+// error, not panic. The minimum size keeps the random length from being 0,
+// where no element is generated and so no error can surface.
 func TestSliceWithIncompatibleTag(t *testing.T) {
 	type s struct {
 		Nums []int `faker:"uuid_digit"`
 	}
 	v := s{}
-	if err := FakeData(&v); err == nil {
+	if err := FakeData(&v, options.WithRandomMapAndSliceMinSize(1)); err == nil {
 		t.Fatal("expected an error, got nil")
 	}
 }
