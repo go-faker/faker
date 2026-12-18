@@ -36,6 +36,68 @@ func TestFakeCurrency(t *testing.T) {
 	}
 }
 
+func TestFakeAmountNamedFloatFields(t *testing.T) {
+	type amount32 float32
+	type amount64 float64
+
+	t.Run("float32", func(t *testing.T) {
+		for range 50 {
+			var price struct {
+				Amount amount32 `faker:"amount"`
+			}
+			price.Amount = -1
+			if err := FakeData(&price); err != nil {
+				t.Fatal(err)
+			}
+			if price.Amount < 0 || price.Amount > 1e8 {
+				t.Fatalf("amount out of range: %v", price.Amount)
+			}
+		}
+	})
+
+	t.Run("float64", func(t *testing.T) {
+		for range 50 {
+			var price struct {
+				Amount amount64 `faker:"amount"`
+			}
+			price.Amount = -1
+			if err := FakeData(&price); err != nil {
+				t.Fatal(err)
+			}
+			if price.Amount < 0 || price.Amount > 1e8 {
+				t.Fatalf("amount out of range: %v", price.Amount)
+			}
+		}
+	})
+}
+
+func TestFakeAmountInterfaceField(t *testing.T) {
+	for range 50 {
+		var price struct {
+			Amount any `faker:"amount"`
+		}
+		if err := FakeData(&price); err != nil {
+			t.Fatal(err)
+		}
+		amount, ok := price.Amount.(float64)
+		if !ok || amount < 0 || amount > 1e8 {
+			t.Fatalf("expected a float64 amount within range, got %v (%T)", price.Amount, price.Amount)
+		}
+	}
+}
+
+func TestFakeAmountPointerField(t *testing.T) {
+	var price struct {
+		Amount *float64 `faker:"amount"`
+	}
+	if err := FakeData(&price); err != nil {
+		t.Fatal(err)
+	}
+	if price.Amount == nil || *price.Amount < 0 || *price.Amount > 1e8 {
+		t.Fatalf("expected a pointer to an amount within range, got %v", price.Amount)
+	}
+}
+
 func TestFakeAmountWithCurrency(t *testing.T) {
 	p := AmountWithCurrency()
 
