@@ -1434,6 +1434,37 @@ func TestExtend(t *testing.T) {
 		}
 	})
 
+	t.Run("test-untagged-field-by-name", func(t *testing.T) {
+		// A provider registered under the field's name fills the field
+		// even without a faker tag (issue #7).
+		a := struct {
+			UntaggedName string
+			Other        string
+		}{}
+
+		err := AddProvider("UntaggedName", func(v reflect.Value) (any, error) {
+			return "from-provider", nil
+		})
+		if err != nil {
+			t.Error("Expected Not Error, But Got: ", err)
+		}
+		defer func() {
+			if err := RemoveProvider("UntaggedName"); err != nil {
+				t.Error("Expected Not Error, But Got: ", err)
+			}
+		}()
+
+		if err := FakeData(&a); err != nil {
+			t.Error("Expected Not Error, But Got: ", err)
+		}
+		if a.UntaggedName != "from-provider" {
+			t.Errorf("UntaggedName should come from the provider, got %q", a.UntaggedName)
+		}
+		if a.Other == "" || a.Other == "from-provider" {
+			t.Errorf("Other should be generated as usual, got %q", a.Other)
+		}
+	})
+
 	t.Run("test-struct", func(t *testing.T) {
 		a := &Student{}
 		err := AddProvider("custom-school", func(v reflect.Value) (any, error) {
