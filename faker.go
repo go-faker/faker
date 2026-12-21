@@ -426,7 +426,9 @@ func FakeData(a any, opt ...options.OptionFunc) error {
 //
 //	{ID:43 Gondoruwo:{Name:Power Locatadata:324} Danger:danger-ranger}
 //
-// Notes: when using a custom provider make sure to return the same type as the field
+// Notes: when using a custom provider make sure to return the same type as the field.
+// A provider registered under a field's exact name also fills that field when it
+// has no faker tag, which helps with structs that cannot carry tags.
 func AddProvider(tag string, provider interfaces.TaggedFunction) error {
 	if _, ok := mapperTag.Load(tag); ok {
 		return errors.New(fakerErrors.ErrTagAlreadyExists)
@@ -681,17 +683,28 @@ func getFakedValueForStruct(item any, t reflect.Type, opts *options.Options) (re
 			}
 			v.Field(i).Set(reflect.ValueOf(item).Field(i))
 		case tags.fieldType == "":
-			val, err := getFakedValue(v.Field(i).Interface(), opts)
-			if err != nil {
-				return reflect.Value{}, err
-			}
-
-			if v.Field(i).CanSet() {
-				if !reflect.ValueOf(val).IsZero() && val.CanConvert(v.Field(i).Type()) {
-					val = val.Convert(v.Field(i).Type())
-					v.Field(i).Set(val)
+			// A custom provider registered under the field's own name also
+			// fills untagged fields, so structs that cannot carry tags (for
+			// example types from another package) can still be customized.
+			// Built-in providers are excluded: an untagged field is only
+			// filled this way when the user registered the provider.
+			if _, ok := mapperTag.Load(t.Field(i).Name); ok && !mapperTag.hasBuiltin(t.Field(i).Name) {
+				if err := setFieldWithTag(v.Field(i), t.Field(i).Name, &card, *opts); err != nil {
+					return reflect.Value{}, err
+				}
+			} else {
+				val, err := getFakedValue(v.Field(i).Interface(), opts)
+				if err != nil {
+					return reflect.Value{}, err
 				}
 
+				if v.Field(i).CanSet() {
+					if !reflect.ValueOf(val).IsZero() && val.CanConvert(v.Field(i).Type()) {
+						val = val.Convert(v.Field(i).Type())
+						v.Field(i).Set(val)
+					}
+
+				}
 			}
 		case tags.fieldType == SKIP:
 			data := originalDataVal.Field(i).Interface()
