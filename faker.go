@@ -1031,7 +1031,7 @@ func userDefinedArray(v reflect.Value, tag string, opt options.Options) error {
 		return nil
 	}
 	//remove slice_len from tag string to avoid extra logic in downstream function
-	tag = findSliceLenReg.ReplaceAllString(tag, "")
+	tag = tagWithoutSliceLen(tag)
 	var array reflect.Value
 	if v.Kind() == reflect.Array {
 		array = reflect.New(v.Type()).Elem()
