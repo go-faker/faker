@@ -1753,6 +1753,62 @@ func TestUniqueInConcurrentParallel(t *testing.T) {
 	wg.Wait()
 }
 
+func TestFlagsAfterSpace(t *testing.T) {
+	for tag, want := range map[string]structTag{
+		"word, unique":                    {fieldType: "word", unique: true},
+		"unique, word":                    {fieldType: " word", unique: true},
+		"email, keep":                     {fieldType: "email", keepOriginal: true},
+		"email, keep, unique":             {fieldType: "email", keepOriginal: true, unique: true},
+		" unique":                         {unique: true},
+		"slice_len=2, unique":             {fieldType: "slice_len=2", unique: true},
+		"unique, template:{{.A}}":         {isTemplate: true, template: "{{.A}}", unique: true},
+		"template:{{.A}}, unique":         {isTemplate: true, template: "{{.A}}, unique"},
+		"oneof: unique, keep, other":      {fieldType: "oneof: unique, keep, other"},
+		"oneof: common, rare, unique":     {fieldType: "oneof: common, rare, unique"},
+		"keep, oneof: common, rare, keep": {fieldType: "keep, oneof: common, rare, keep", keepOriginal: true},
+	} {
+		field := reflect.StructField{Name: "X", Type: reflect.TypeOf(""), Tag: reflect.StructTag(`faker:"` + tag + `"`)}
+		sample := reflect.New(reflect.StructOf([]reflect.StructField{field})).Elem().Interface()
+		if got := tagOf(t, sample); got != want {
+			t.Errorf("tag %q decoded to %+v, want %+v", tag, got, want)
+		}
+	}
+}
+
+func TestUniqueAfterSpace(t *testing.T) {
+	type UniqueStruct struct {
+		Gender string `faker:"gender, unique"`
+	}
+	t.Cleanup(ResetUnique)
+
+	seen := map[string]bool{}
+	for range 50 {
+		var val UniqueStruct
+		if err := FakeData(&val); err != nil {
+			// all the values were used, which only happens if they are tracked
+			return
+		}
+		if seen[val.Gender] {
+			t.Fatalf("got %q twice", val.Gender)
+		}
+		seen[val.Gender] = true
+	}
+}
+
+func TestKeepAfterSpace(t *testing.T) {
+	type KeepStruct struct {
+		Email string `faker:"email, keep"`
+	}
+
+	val := KeepStruct{Email: "me@example.com"}
+	if err := FakeData(&val); err != nil {
+		t.Fatal(err)
+	}
+	if val.Email != "me@example.com" {
+		t.Errorf("the value was replaced with %q", val.Email)
+	}
+}
+
 func TestUniqueReset(t *testing.T) {
 	type String struct {
 		StringVal string `faker:"word,unique"`

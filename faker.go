@@ -756,11 +756,20 @@ func decodeTags(typ reflect.Type, i int, tagName string) structTag {
 	// after that chunk belongs to the body, so a template may contain commas; only
 	// the standalone "keep" and "unique" chunks keep their usual meaning.
 	var body []string
+	inOneOf := false
 	for _, tag := range tags {
-		if tag == keep {
+		if strings.HasPrefix(strings.TrimSpace(tag), ONEOF) {
+			inOneOf = true
+		}
+		flag := tag
+		if body == nil && !inOneOf {
+			// In a template or a oneof, " unique" can be a part of the value.
+			flag = strings.TrimSpace(tag)
+		}
+		if flag == keep {
 			keepOriginal = true
 			continue
-		} else if tag == unique {
+		} else if flag == unique {
 			uni = true
 			continue
 		}
