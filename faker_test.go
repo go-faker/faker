@@ -914,6 +914,31 @@ func TestOneOfNamedElementTypes(t *testing.T) {
 	}
 }
 
+func TestSliceLenWithBoundary(t *testing.T) {
+	type SomeStruct struct {
+		First  []int     `faker:"slice_len=3, boundary_start=5, boundary_end=10"`
+		Middle []uint8   `faker:"boundary_start=5, slice_len=3, boundary_end=10"`
+		Last   []float64 `faker:"boundary_start=5, boundary_end=10, slice_len=3"`
+	}
+
+	for range 50 {
+		var val SomeStruct
+		if err := FakeData(&val); err != nil {
+			t.Fatal(err)
+		}
+		if len(val.First) != 3 || len(val.Middle) != 3 || len(val.Last) != 3 {
+			t.Fatalf("wrong slice length, wanted 3: %+v", val)
+		}
+		for i := range 3 {
+			for _, v := range []float64{float64(val.First[i]), float64(val.Middle[i]), val.Last[i]} {
+				if v < 5 || v > 10 {
+					t.Fatalf("%v is outside of the boundary: %+v", v, val)
+				}
+			}
+		}
+	}
+}
+
 func TestSliceLenUnsupportedElementType(t *testing.T) {
 	type Parent struct {
 		Values []any `faker:"slice_len=2"`
