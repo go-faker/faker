@@ -6,6 +6,7 @@ import (
 	cryptorand "crypto/rand"
 	"errors"
 	"fmt"
+	"math"
 	mathrand "math/rand"
 	"reflect"
 	"regexp"
@@ -1495,11 +1496,22 @@ func randomString(n int, fakerOpt options.Options) (string, error) {
 
 // randomIntegerWithBoundary returns a random integer between input start and end boundary. [start, end)
 func randomIntegerWithBoundary(boundary interfaces.RandomIntegerBoundary) int {
-	span := boundary.End - boundary.Start
-	if span <= 0 {
+	if boundary.End <= boundary.Start {
 		return boundary.Start
 	}
-	return rand.Intn(span) + boundary.Start
+	span := uint(boundary.End) - uint(boundary.Start)
+	if span <= math.MaxInt {
+		return rand.Intn(int(span)) + boundary.Start
+	}
+
+	// The span is too wide for Intn, but covers at least half the possible
+	// offsets. Reject out-of-range draws rather than biasing them with modulo.
+	for {
+		offset := uint(rand.Uint64())
+		if offset < span {
+			return int(uint(boundary.Start) + offset)
+		}
+	}
 }
 
 // randomFloatWithBoundary returns a random float between input start and end boundary. [start, end)

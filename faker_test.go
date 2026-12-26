@@ -2,6 +2,7 @@ package faker
 
 import (
 	"fmt"
+	"math"
 	"math/big"
 	mathrand "math/rand"
 	"reflect"
@@ -516,6 +517,34 @@ func TestSetStringLang(t *testing.T) {
 	SetStringLang(interfaces.LangENG)
 	if err := FakeData(&someStruct); err != nil {
 		t.Error("Fake data generation has failed")
+	}
+}
+
+func TestWideIntegerBoundaries(t *testing.T) {
+	previous := rand
+	t.Cleanup(func() { rand = previous })
+	SetRandomSource(mathrand.NewSource(42))
+
+	for _, boundary := range []interfaces.RandomIntegerBoundary{
+		{Start: math.MinInt, End: 0},
+		{Start: math.MinInt, End: math.MaxInt},
+	} {
+		var first int
+		var varied bool
+		for i := range 100 {
+			n := randomIntegerWithBoundary(boundary)
+			if n < boundary.Start || n >= boundary.End {
+				t.Fatalf("%d outside [%d, %d)", n, boundary.Start, boundary.End)
+			}
+			if i == 0 {
+				first = n
+			} else if n != first {
+				varied = true
+			}
+		}
+		if !varied {
+			t.Errorf("[%d, %d) always returned %d", boundary.Start, boundary.End, first)
+		}
 	}
 }
 
