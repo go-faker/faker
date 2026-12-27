@@ -22,9 +22,29 @@ import (
 )
 
 var (
-	// Unique values are kept in memory so the generator retries if the value already exists
+	// Unique values are kept in memory so the generator retries if the value already exists.
+	// uniqueMu makes checking for a value and recording it one atomic step:
+	// a sync.Map alone does not, so concurrent generators of the same type
+	// could both pass the check, append to the same slice and lose each
+	// other's values, letting duplicates through.
 	uniqueValues = &sync.Map{}
+	uniqueMu     sync.Mutex
 )
+
+// claimUniqueValue records value under dataType and reports whether it was
+// new. It returns false, recording nothing, if the value was already claimed.
+func claimUniqueValue(dataType string, value any) bool {
+	uniqueMu.Lock()
+	defer uniqueMu.Unlock()
+
+	uniqueVal, _ := uniqueValues.Load(dataType)
+	uniqueValArr, _ := uniqueVal.([]any)
+	if slice.ContainsValue(uniqueValArr, value) {
+		return false
+	}
+	uniqueValues.Store(dataType, append(uniqueValArr, value))
+	return true
+}
 
 // Supported tags
 const (
@@ -301,6 +321,8 @@ func init() {
 // ResetUnique is used to forget generated unique values.
 // Call this when you're done generating a dataset.
 func ResetUnique() {
+	uniqueMu.Lock()
+	defer uniqueMu.Unlock()
 	uniqueValues = &sync.Map{}
 }
 
@@ -710,15 +732,12 @@ func getFakedValueForStruct(item any, t reflect.Type, opts *options.Options) (re
 				return reflect.Value{}, fmt.Errorf(fakerErrors.ErrUniqueFailure, reflect.TypeOf(item).Field(i).Name)
 			}
 			value := v.Field(i).Interface()
-			uniqueVal, _ := uniqueValues.Load(tags.fieldType)
-			uniqueValArr, _ := uniqueVal.([]any)
-			if slice.ContainsValue(uniqueValArr, value) { // Retry if unique value already found
+			if !claimUniqueValue(tags.fieldType, value) { // Retry if unique value already found
 				i--
 				retry++
 				continue
 			}
 			retry = 0
-			uniqueValues.Store(tags.fieldType, append(uniqueValArr, value))
 		} else {
 			retry = 0
 		}
@@ -1607,10 +1626,7 @@ func RandomInt(parameters ...int) (p []int, err error) {
 func generateUnique(dataType string, fn func() any) (any, error) {
 	for range maxRetry {
 		value := fn()
-		uniqueVal, _ := uniqueValues.Load(dataType)
-		uniqueValArr, _ := uniqueVal.([]any)
-		if !slice.ContainsValue(uniqueValArr, value) { // Retry if unique value already found
-			uniqueValues.Store(dataType, append(uniqueValArr, value))
+		if claimUniqueValue(dataType, value) { // Retry if unique value already found
 			return value, nil
 		}
 	}
