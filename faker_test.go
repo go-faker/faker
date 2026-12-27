@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -1751,6 +1752,57 @@ func TestUniqueInConcurrentParallel(t *testing.T) {
 	}()
 
 	wg.Wait()
+}
+
+// Concurrent generators of the same type must not lose each other's
+// claimed values: checking the recorded values and appending to them
+// has to be one atomic step, or duplicates slip through and the
+// recorded set shrinks. The barrier in fn releases every goroutine
+// into the check at the same moment.
+func TestGenerateUniqueConcurrentSameType(t *testing.T) {
+	ResetUnique()
+	t.Cleanup(ResetUnique)
+
+	const n = 64
+	var counter atomic.Int64
+	release := make(chan struct{})
+	fn := func() any {
+		c := counter.Add(1)
+		if c == n {
+			close(release)
+		}
+		if c <= n {
+			<-release
+		}
+		return fmt.Sprintf("value-%d", c)
+	}
+
+	var wg sync.WaitGroup
+	vals := make([]any, n)
+	errs := make([]error, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			vals[i], errs[i] = generateUnique("concurrent", fn)
+		}()
+	}
+	wg.Wait()
+
+	seen := make(map[any]bool, n)
+	for i := range n {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
+		if seen[vals[i]] {
+			t.Errorf("duplicate unique value %v", vals[i])
+		}
+		seen[vals[i]] = true
+	}
+	stored, _ := uniqueValues.Load("concurrent")
+	if arr, _ := stored.([]any); len(arr) != n {
+		t.Errorf("recorded %d unique values, want %d", len(arr), n)
+	}
 }
 
 func TestUniqueReset(t *testing.T) {
