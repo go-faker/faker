@@ -154,7 +154,7 @@ func (internet Internet) url() (string, error) {
 	countVerbs := strings.Count(format, "%s")
 	d, err := internet.domainName()
 	if err != nil {
-		return "", nil
+		return "", err
 	}
 	if countVerbs == 1 {
 		return fmt.Sprintf(format, d), nil
