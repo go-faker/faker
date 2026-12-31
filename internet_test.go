@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-faker/faker/v4/pkg/interfaces"
 	"github.com/go-faker/faker/v4/pkg/options"
 	"github.com/go-faker/faker/v4/pkg/slice"
 )
@@ -42,6 +43,18 @@ func TestDomainName(t *testing.T) {
 		t.Error("Expected get DomainName")
 	}
 }
+
+func TestURLDomainError(t *testing.T) {
+	// Exclude the only possible rune so every URL format fails at the domain.
+	network := GetNetworker(
+		options.WithStringLanguage(interfaces.LangRuneBoundary{Start: 'a', End: 'b', Exclude: []rune{'a'}}),
+		options.WithMaxGenerateStringRetries(1),
+	)
+	if got, err := network.URL(reflect.Value{}); err == nil {
+		t.Fatalf("expected a domain generation error, got %q without an error", got)
+	}
+}
+
 func TestURLOneVerbs(t *testing.T) {
 	urlFormats = []string{
 		"http://www.%s/"}
